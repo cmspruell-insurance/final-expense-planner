@@ -581,6 +581,9 @@ header.site::after{content:"";position:absolute;left:50%;bottom:-8px;width:11px;
 .card h2::before{margin-right:13px}
 .card h2::after{margin-left:13px}
 </style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Final Expense Planner", "url": "https://planner.sglifeinsurance.com/", "applicationCategory": "FinanceApplication", "operatingSystem": "Web browser", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Christopher M. Spruell", "url": "https://www.sglifeinsurance.com/"}}
+</script>
 </head>
 <body>
 <div class="screen">
@@ -1007,8 +1010,8 @@ header.site::after{content:"";position:absolute;left:50%;bottom:-8px;width:11px;
         <input type="text" id="capName" autocomplete="name" placeholder="Your name">
         <label for="capEmail">Your email</label>
         <input type="email" id="capEmail" autocomplete="email" placeholder="you@example.com">
-        <a class="capture-send" id="capSend" href="https://docs.google.com/forms/d/e/1FAIpQLSdz2V0_j5MjTgHskc0z3ymIPfHT0z2wiznFQL4RE9QGvUzv1w/viewform" target="_blank" rel="noopener">Email me my breakdown</a>
-        <p class="capture-fine">Tap the button and a short form opens in a new tab &mdash; your name and email are all it asks, plus your number if you want to add it. I&rsquo;ll email your breakdown and the free planner. No spam, and I won&rsquo;t call unless you book a call or ask me to.</p>
+        <a class="capture-send" id="capSend" href="#" rel="noopener">Email me my breakdown</a>
+        <p class="capture-fine" id="capStatus" role="status" aria-live="polite">Tap the button and your name, email and the numbers above are sent straight to Christopher &mdash; no extra form to fill in again. I&rsquo;ll email your breakdown and the free planner. No spam, and I won&rsquo;t call unless you book a call or ask me to.</p>
       </div>
     </div>
 
@@ -3754,8 +3757,43 @@ document.querySelectorAll('.steps-list a').forEach(function(a){
   sync();
   var book=document.getElementById('capBook'); if(book)book.href=BOOKING_FORM_URL;
   var send=document.getElementById('capSend');
-  if(send){send.href=BREAKDOWN_FORM_URL;send.addEventListener('click',function(){
-    try{localStorage.setItem('breakdownAsk',JSON.stringify({name:(document.getElementById('capName')||{}).value||'',email:(document.getElementById('capEmail')||{}).value||'',total:txt('r-total'),have:txt('r-have'),gap:txt('r-gap'),when:new Date().toISOString()}));}catch(e){}
+  if(send){send.addEventListener('click',function(ev){
+    ev.preventDefault();
+    var name=((document.getElementById('capName')||{}).value||'').trim();
+    var email=((document.getElementById('capEmail')||{}).value||'').trim();
+    var status=document.getElementById('capStatus');
+    var total=txt('r-total'),have=txt('r-have'),gap=txt('r-gap');
+    try{localStorage.setItem('breakdownAsk',JSON.stringify({name:name,email:email,total:total,have:have,gap:gap,when:new Date().toISOString()}));}catch(e){}
+    if(!name||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+      if(status)status.textContent='Please add your name and a valid email above first — that is all Christopher needs to send your breakdown.';
+      if(!name){var cn=document.getElementById('capName');if(cn)cn.focus();}
+      else{var ce=document.getElementById('capEmail');if(ce)ce.focus();}
+      return;
+    }
+    if(send.getAttribute('data-sending')==='1')return;
+    send.setAttribute('data-sending','1');
+    var oldText=send.textContent; send.textContent='Sending…';
+    if(status)status.textContent='Sending your numbers to Christopher…';
+    var data={'access_key':'a66aa899-1839-4a55-a0b3-36215be0954a','subject':'New Final Expense Planner breakdown request','from_name':'Final Expense Planner website','botcheck':false,
+      'Name':name,'Email':email,'replyto':email,
+      'Total need':total,'Already have':have,'Gap':gap,
+      'message':'Please email my Final Expense Planner breakdown. Total need: '+total+'. Already have: '+have+'. Gap: '+gap+'.'};
+    fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data)})
+    .then(function(r){return r.json().catch(function(){return null;});})
+    .then(function(j){
+      send.removeAttribute('data-sending');
+      if(j&&j.success){
+        send.textContent='Sent ✓ — your breakdown is on its way';
+        if(status)status.textContent='Done — Christopher has your name, email and numbers, and will email your breakdown and the free planner. No spam, and he won\u2019t call unless you book a call or ask him to.';
+      }else{
+        send.textContent=oldText;
+        if(status)status.textContent='That didn\u2019t go through — please check your connection and tap the button again. Nothing was sent.';
+      }
+    })
+    .catch(function(){
+      send.removeAttribute('data-sending'); send.textContent=oldText;
+      if(status)status.textContent='That didn\u2019t go through — please check your connection and tap the button again. Nothing was sent.';
+    });
   });}
   /* Name personalization: greet the visitor by first name wherever they have given one (breakdown form, call-prep contact fields, or wishes name). Name stays optional; with no name the generic copy stands exactly as written. */
   function firstNameOf(raw){if(!raw)return '';var t=String(raw).trim().split(/\s+/)[0]||'';t=t.replace(/^[^A-Za-z\u00C0-\u00FF'\-]+/,'').replace(/[^A-Za-z\u00C0-\u00FF'\-]+$/,'');if(!t)return '';return t.charAt(0).toUpperCase()+t.slice(1);}
